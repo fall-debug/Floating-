@@ -1,0 +1,281 @@
+-- CASPER FLOAT // PLATFORM + HOVER SYSTEM (#CASPERLAB)
+-- Built by fall-debug | Mobile & PC Executor Ready (FE Compatible)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Konfigurasi
+local CONFIG = {
+    VerticalSpeed = 0.65,     -- Kecepatan naik/turun per frame
+    PlatformSize = Vector3.new(7, 0.6, 7),
+    PlatformColor = Color3.fromRGB(0, 255, 136),
+    PlatformTransparency = 0.45
+}
+
+local mode = "OFF" -- "OFF", "PLATFORM", "HOVER"
+local floatHeight = nil
+local moveUp = false
+local moveDown = false
+local platformPart = nil
+
+-- Bersihkan UI & Platform lama jika re-execute
+local guiParent = (gethui and gethui()) or CoreGui
+if guiParent:FindFirstChild("CasperFloatUI") then
+    guiParent:FindFirstChild("CasperFloatUI"):Destroy()
+end
+if workspace:FindFirstChild("CasperFloatPlatform") then
+    workspace:FindFirstChild("CasperFloatPlatform"):Destroy()
+end
+
+-- Buat ScreenGui
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CasperFloatUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = guiParent
+
+-- Panel Utama (Bisa di-drag)
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 230, 0, 148)
+MainFrame.Position = UDim2.new(0, 20, 0.5, -74)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 13, 20)
+MainFrame.BackgroundTransparency = 0.12
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 14)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(0, 255, 136)
+MainStroke.Thickness = 1.4
+MainStroke.Parent = MainFrame
+
+-- Header
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -44, 0, 32)
+TitleLabel.Position = UDim2.new(0, 12, 0, 4)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Font = Enum.Font.GothamBlack
+TitleLabel.TextSize = 12
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.TextColor3 = Color3.fromRGB(0, 255, 136)
+TitleLabel.Text = "CASPER FLOAT // #CASPERLAB"
+TitleLabel.Parent = MainFrame
+
+-- Tombol Close
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 26, 0, 26)
+CloseBtn.Position = UDim2.new(1, -32, 0, 6)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(220, 35, 65)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 12
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Text = "X"
+CloseBtn.Parent = MainFrame
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 8)
+CloseCorner.Parent = CloseBtn
+
+-- Status Indikator
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(1, -24, 0, 18)
+StatusLabel.Position = UDim2.new(0, 12, 0, 34)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Font = Enum.Font.GothamSemibold
+StatusLabel.TextSize = 11
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+StatusLabel.TextColor3 = Color3.fromRGB(180, 195, 215)
+StatusLabel.Text = "MODE: OFF | ALT: --"
+StatusLabel.Parent = MainFrame
+
+-- Tombol Mode Platform
+local PlatformBtn = Instance.new("TextButton")
+PlatformBtn.Size = UDim2.new(0.46, 0, 0, 36)
+PlatformBtn.Position = UDim2.new(0.03, 0, 0, 58)
+PlatformBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+PlatformBtn.Font = Enum.Font.GothamBold
+PlatformBtn.TextSize = 11
+PlatformBtn.TextColor3 = Color3.fromRGB(230, 240, 255)
+PlatformBtn.Text = "PLATFORM"
+PlatformBtn.Parent = MainFrame
+
+local PlatCorner = Instance.new("UICorner")
+PlatCorner.CornerRadius = UDim.new(0, 10)
+PlatCorner.Parent = PlatformBtn
+
+-- Tombol Mode Hover
+local HoverBtn = Instance.new("TextButton")
+HoverBtn.Size = UDim2.new(0.46, 0, 0, 36)
+HoverBtn.Position = UDim2.new(0.51, 0, 0, 58)
+HoverBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+HoverBtn.Font = Enum.Font.GothamBold
+HoverBtn.TextSize = 11
+HoverBtn.TextColor3 = Color3.fromRGB(230, 240, 255)
+HoverBtn.Text = "HOVER"
+HoverBtn.Parent = MainFrame
+
+local HoverCorner = Instance.new("UICorner")
+HoverCorner.CornerRadius = UDim.new(0, 10)
+HoverCorner.Parent = HoverBtn
+
+-- Tombol Naik (UP)
+local UpBtn = Instance.new("TextButton")
+UpBtn.Size = UDim2.new(0.46, 0, 0, 38)
+UpBtn.Position = UDim2.new(0.03, 0, 0, 100)
+UpBtn.BackgroundColor3 = Color3.fromRGB(22, 30, 44)
+UpBtn.Font = Enum.Font.GothamBlack
+UpBtn.TextSize = 12
+UpBtn.TextColor3 = Color3.fromRGB(0, 255, 136)
+UpBtn.Text = "▲ NAIK"
+UpBtn.Parent = MainFrame
+
+local UpCorner = Instance.new("UICorner")
+UpCorner.CornerRadius = UDim.new(0, 10)
+UpCorner.Parent = UpBtn
+
+-- Tombol Turun (DOWN)
+local DownBtn = Instance.new("TextButton")
+DownBtn.Size = UDim2.new(0.46, 0, 0, 38)
+DownBtn.Position = UDim2.new(0.51, 0, 0, 100)
+DownBtn.BackgroundColor3 = Color3.fromRGB(22, 30, 44)
+DownBtn.Font = Enum.Font.GothamBlack
+DownBtn.TextSize = 12
+DownBtn.TextColor3 = Color3.fromRGB(0, 210, 255)
+DownBtn.Text = "▼ TURUN"
+DownBtn.Parent = MainFrame
+
+local DownCorner = Instance.new("UICorner")
+DownCorner.CornerRadius = UDim.new(0, 10)
+DownCorner.Parent = DownBtn
+
+-- Helper Buat / Hapus Platform
+local function ensurePlatform()
+    if not platformPart or not platformPart.Parent then
+        local part = Instance.new("Part")
+        part.Name = "CasperFloatPlatform"
+        part.Size = CONFIG.PlatformSize
+        part.Anchored = true
+        part.CanCollide = true
+        part.Material = Enum.Material.Neon
+        part.Color = CONFIG.PlatformColor
+        part.Transparency = CONFIG.PlatformTransparency
+        part.Parent = workspace
+        platformPart = part
+    end
+    return platformPart
+end
+
+local function removePlatform()
+    if platformPart then
+        platformPart:Destroy()
+        platformPart = nil
+    end
+end
+
+-- Update Tampilan Tombol Mode
+local function setMode(newMode)
+    if mode == newMode then
+        mode = "OFF"
+    else
+        mode = newMode
+    end
+
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+    if mode == "PLATFORM" then
+        PlatformBtn.BackgroundColor3 = Color3.fromRGB(0, 255, 136)
+        PlatformBtn.TextColor3 = Color3.fromRGB(8, 15, 12)
+        HoverBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+        HoverBtn.TextColor3 = Color3.fromRGB(230, 240, 255)
+        if hrp then
+            floatHeight = hrp.Position.Y - 3.3
+        end
+        ensurePlatform()
+    elseif mode == "HOVER" then
+        removePlatform()
+        HoverBtn.BackgroundColor3 = Color3.fromRGB(0, 210, 255)
+        HoverBtn.TextColor3 = Color3.fromRGB(8, 15, 20)
+        PlatformBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+        PlatformBtn.TextColor3 = Color3.fromRGB(230, 240, 255)
+        if hrp then
+            floatHeight = hrp.Position.Y
+        end
+    else
+        removePlatform()
+        floatHeight = nil
+        PlatformBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+        PlatformBtn.TextColor3 = Color3.fromRGB(230, 240, 255)
+        HoverBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 36)
+        HoverBtn.TextColor3 = Color3.fromRGB(230, 240, 255)
+    end
+end
+
+PlatformBtn.MouseButton1Click:Connect(function()
+    setMode("PLATFORM")
+end)
+
+HoverBtn.MouseButton1Click:Connect(function()
+    setMode("HOVER")
+end)
+
+-- Event Hold Naik / Turun (Support Touch HP & Mouse)
+UpBtn.MouseButton1Down:Connect(function() moveUp = true end)
+UpBtn.MouseButton1Up:Connect(function() moveUp = false end)
+UpBtn.MouseLeave:Connect(function() moveUp = false end)
+
+DownBtn.MouseButton1Down:Connect(function() moveDown = true end)
+DownBtn.MouseButton1Up:Connect(function() moveDown = false end)
+DownBtn.MouseLeave:Connect(function() moveDown = false end)
+
+-- Loop Utama Float
+local heartbeatConn
+heartbeatConn = RunService.Heartbeat:Connect(function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or hum.Health <= 0 then return end
+
+    if mode == "OFF" then
+        StatusLabel.Text = string.format("MODE: OFF | ALT: %d", math.floor(hrp.Position.Y))
+        return
+    end
+
+    if not floatHeight then
+        floatHeight = (mode == "PLATFORM") and (hrp.Position.Y - 3.3) or hrp.Position.Y
+    end
+
+    if moveUp then
+        floatHeight = floatHeight + CONFIG.VerticalSpeed
+    elseif moveDown then
+        floatHeight = floatHeight - CONFIG.VerticalSpeed
+    end
+
+    if mode == "PLATFORM" then
+        local plat = ensurePlatform()
+        plat.CFrame = CFrame.new(hrp.Position.X, floatHeight, hrp.Position.Z)
+        if moveUp and hrp.Position.Y < floatHeight + 3.2 then
+            hrp.CFrame = CFrame.new(hrp.Position.X, floatHeight + 3.4, hrp.Position.Z) * (hrp.CFrame - hrp.CFrame.Position)
+        end
+        StatusLabel.Text = string.format("MODE: PLATFORM | ALT: %d", math.floor(hrp.Position.Y))
+    elseif mode == "HOVER" then
+        hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z)
+        hrp.CFrame = CFrame.new(hrp.Position.X, floatHeight, hrp.Position.Z) * (hrp.CFrame - hrp.CFrame.Position)
+        StatusLabel.Text = string.format("MODE: HOVER | ALT: %d", math.floor(hrp.Position.Y))
+    end
+end)
+
+-- Tombol Close Bersih
+CloseBtn.MouseButton1Click:Connect(function()
+    mode = "OFF"
+    if heartbeatConn then heartbeatConn:Disconnect() end
+    removePlatform()
+    ScreenGui:Destroy()
+end)
